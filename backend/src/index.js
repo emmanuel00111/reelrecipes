@@ -23,6 +23,17 @@ app.use(express.json({ limit: '100kb' }))
 
 app.use('/api/extract', extractRouter)
 
+// TEMPORARY: echoes the caller's own forwarding headers so we can count
+// Render's proxy hops for TRUST_PROXY. Remove once configured.
+app.get('/api/debug/ip', (req, res) => res.json({
+  ip: req.ip,
+  socket: req.socket.remoteAddress,
+  xForwardedFor: req.get('x-forwarded-for') ?? null,
+  cfConnectingIp: req.get('cf-connecting-ip') ?? null,
+  trueClientIp: req.get('true-client-ip') ?? null,
+  xRealIp: req.get('x-real-ip') ?? null,
+}))
+
 app.get('/api/health', (_, res) => res.json({
   ok: true,
   ai: aiConfigured() ? (process.env.GROQ_API_KEY ? 'groq' : 'openai') : 'not configured',
