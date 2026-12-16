@@ -20,8 +20,8 @@ services:
         value: sb_publishable_VOkJfDHEtE7_wGb7eIp-7g_IoNn92jT
       - key: FRONTEND_URL # CORS origin: must match the frontend's URL below
         value: https://reelrecipes.onrender.com
-      - key: TRUST_PROXY # Render's proxy sets X-Forwarded-For
-        value: "1"
+      - key: TRUST_PROXY # Render = 3 hops: Cloudflare, load balancer, local proxy
+        value: "3"
       - key: GROQ_API_KEY
         sync: false
       - key: GUEST_LIMIT_SECRET # must hash to private.settings.guest_secret_sha256
