@@ -66,11 +66,13 @@ async function mealdb(path) {
   } catch { return null }
 }
 
-// Whole-word matches only, so "cake" doesn't match "Pancakes".
+// Whole-word matches only, so "cake" doesn't match "Pancakes". A multi-word
+// title must match at least two words: one shared word like "honey" or
+// "bites" is how "Honey Garlic Salmon Bites" ended up with a doughnut photo.
 function pickBest(meals, words) {
   const score = m => words.filter(w => new RegExp(`\\b${w}s?\\b`, 'i').test(m.strMeal)).length
   const best = [...meals].sort((a, b) => score(b) - score(a))[0]
-  return score(best) > 0 ? best : null
+  return score(best) >= Math.min(2, words.length) ? best : null
 }
 
 export async function findDishPhoto(title, ingredients = []) {
@@ -96,8 +98,13 @@ export async function findDishPhoto(title, ingredients = []) {
     if (best) return asResult(best)
   }
 
-  // Main ingredient (first few ingredient names / title words).
-  const candidates = [...words, ...ingredients.slice(0, 4).map(i => keywords(i.name ?? '')[0]).filter(Boolean)]
+  // Main ingredient: the first-listed ingredient is usually the star (salmon,
+  // chicken), so try title words that are also ingredients first, in
+  // ingredient order, before flavour words like "honey" or "garlic".
+  const ingWords = ingredients.slice(0, 4).map(i => keywords(i.name ?? '')[0]).filter(Boolean)
+  const stem = w => w.replace(/s$/, '')
+  const inTitle = ingWords.filter(w => words.some(t => stem(t) === stem(w)))
+  const candidates = [...inTitle, ...ingWords, ...words]
   for (const ing of [...new Set(candidates)].slice(0, 5)) {
     const meals = await mealdb(`filter.php?i=${encodeURIComponent(ing.replace(/s$/, ''))}`)
     if (meals) return asResult(meals[0])

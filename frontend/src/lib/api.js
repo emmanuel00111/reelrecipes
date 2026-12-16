@@ -25,8 +25,10 @@ async function request(path, init = {}) {
       ...init,
       headers: { ...(init.headers ?? {}), ...(await authHeader()) },
     })
-  } catch {
-    throw new ApiError("Can't reach the ReelRecipes server. Is the API running?", { status: 0 })
+  } catch (err) {
+    // A network failure or a CORS rejection; the browser hides which one.
+    console.error(`[api] request to ${API}${path} failed`, err)
+    throw new ApiError("We couldn't reach the recipe server. Check your connection and try again in a moment.", { status: 0 })
   }
   const body = await res.json().catch(() => ({}))
   if (!res.ok) throw new ApiError(body.error || 'Something went wrong.', { status: res.status, code: body.code, usage: body.usage })
