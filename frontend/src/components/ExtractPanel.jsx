@@ -59,7 +59,10 @@ export default function ExtractPanel({ variant = 'hero', autoFocus = false }) {
       navigate(`/recipes/${res.recipe.id}`)
     } catch (err) {
       if (err.code === 'GUEST_LIMIT') { setUsage({ guest: true, ...err.usage }); requireAuth('limit') }
-      else setError(err.message)
+      else {
+        if (err.code === 'NEEDS_CAPTION') setShowHint(true)
+        setError(err.message)
+      }
     } finally {
       setBusy(false)
     }

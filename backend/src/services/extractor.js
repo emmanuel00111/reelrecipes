@@ -33,9 +33,21 @@ export async function extractRecipe(url, transcript = '', hint = '', meta = {}) 
     hint && `Extra context from the user:\n${hint}`,
   ].filter(Boolean).join('\n\n')
 
+  // With nothing but a URL the model would invent a plausible recipe and pass
+  // it off as the video's. Ask for the caption instead (TikTok's oEmbed no
+  // longer returns a title or caption, so this is common there).
+  if (!context) {
+    throw Object.assign(
+      new Error("We can't read this video's caption. Paste it below (tap the caption in the app, then copy) and try again."),
+      { status: 422, code: 'NEEDS_CAPTION' },
+    )
+  }
+
   const user = `Video URL: ${url}
 
-${context || 'No transcript is available — infer the most likely recipe from the URL, title and any context.'}
+${context}
+
+Base the recipe only on the context above. If amounts or times are not stated, use sensible beginner-friendly values.
 
 Return JSON exactly in this shape:
 ${SHAPE}`
