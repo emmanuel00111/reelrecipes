@@ -1,19 +1,27 @@
+import { Pause, Timer, Check, RotateCcw } from 'lucide-react'
+import clsx from 'clsx'
 import { useTimer } from '../hooks/useTimer'
 
-export default function StepTimer({ minutes }) {
+export default function StepTimer({ minutes, size = 'sm' }) {
   const { running, display, done, start, stop } = useTimer(minutes)
+  const big = size === 'lg'
 
   return (
     <button
-      onClick={running ? stop : start}
-      className={[
-        'inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-mono transition-all',
-        done    ? 'bg-green-100 border border-green-300 text-green-800' :
-        running ? 'bg-amber-100 border border-amber-300 text-amber-800' :
-                  'bg-slate-100 border border-slate-200 text-slate-500 hover:bg-slate-200',
-      ].join(' ')}
+      type="button"
+      onClick={e => { e.stopPropagation(); running ? stop() : start() }}
+      className={clsx(
+        'inline-flex items-center gap-2 rounded-full font-semibold tabular-nums ring-1 ring-inset transition',
+        big ? 'px-5 py-2.5 text-base' : 'px-3 py-1 text-xs',
+        done ? 'bg-herb-50 text-herb-700 ring-herb-200'
+          : running ? 'bg-amber-50 text-amber-800 ring-amber-300'
+            : 'bg-white text-ink-600 ring-ink-200 hover:ring-ink-300',
+      )}
+      aria-label={running ? 'Stop timer' : `Start ${minutes} minute timer`}
     >
-      {done ? '✓ Done' : running ? `⏹ ${display}` : `⏱ ${minutes}m`}
+      {done ? <><Check size={big ? 18 : 14} /> Done! <RotateCcw size={big ? 16 : 12} className="opacity-60" /></>
+        : running ? <><Pause size={big ? 18 : 14} /> {display}</>
+          : <><Timer size={big ? 18 : 14} /> {minutes} min timer</>}
     </button>
   )
 }

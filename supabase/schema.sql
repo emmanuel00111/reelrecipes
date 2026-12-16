@@ -1,6 +1,7 @@
 -- ═══════════════════════════════════════════════════════════════
 --  ReelRecipes — Supabase / Postgres Schema
---  Paste into Supabase SQL Editor and click Run
+--  Paste into Supabase SQL Editor and click Run, then apply
+--  supabase/migrations/* in order (social platform, auth, guest limit).
 -- ═══════════════════════════════════════════════════════════════
 
 create extension if not exists "pgcrypto";

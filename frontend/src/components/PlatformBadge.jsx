@@ -1,25 +1,18 @@
+import clsx from 'clsx'
+
 const PLATFORMS = {
-  youtube:   { bg: '#ff0000', label: 'YT' },
-  tiktok:    { bg: '#010101', label: 'TK' },
-  instagram: { bg: '#C13584', label: 'IG' },
-  upload:    { bg: '#6366f1', label: 'UP' },
+  youtube: { label: 'YouTube', dot: 'bg-[#ff0033]' },
+  tiktok: { label: 'TikTok', dot: 'bg-[#25f4ee]' },
+  instagram: { label: 'Instagram', dot: 'bg-[#e1306c]' },
+  upload: { label: 'Upload', dot: 'bg-ink-400' },
 }
 
-export function detectPlatform(url = '') {
-  if (url.includes('youtube') || url.includes('youtu.be')) return 'youtube'
-  if (url.includes('tiktok')) return 'tiktok'
-  if (url.includes('instagram')) return 'instagram'
-  return 'upload'
-}
-
-export default function PlatformBadge({ platform }) {
-  const p = PLATFORMS[platform] || PLATFORMS.upload
+export default function PlatformBadge({ platform, className }) {
+  const p = PLATFORMS[platform]
+  if (!p) return null
   return (
-    <span
-      className="inline-block text-white text-[10px] font-bold tracking-wide rounded px-1.5 py-0.5"
-      style={{ background: p.bg }}
-    >
-      {p.label}
+    <span className={clsx('inline-flex items-center gap-1.5 rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-semibold text-ink-700 shadow-sm backdrop-blur', className)}>
+      <span className={clsx('h-1.5 w-1.5 rounded-full', p.dot)} />{p.label}
     </span>
   )
 }

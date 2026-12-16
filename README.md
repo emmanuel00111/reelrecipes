@@ -1,158 +1,155 @@
-# 🎬 ReelRecipes
+# ReelRecipes
 
-Extract structured recipes from cooking videos — YouTube, TikTok, Instagram Reels, or uploaded files. AI-powered extraction via OpenAI, stored in Supabase, with a clean React UI.
+**Learn to cook from the videos you love.** Paste a YouTube, TikTok or Instagram Reels link (or upload a clip) and ReelRecipes turns it into a clear, step-by-step recipe built for beginner cooks. Save it, cook it in a distraction-free cook mode, then share a photo of how it turned out with the community.
 
-![ReelRecipes Screenshot](docs/screenshot.png)
+![ReelRecipes feed](docs/screenshot.jpg)
 
 ## Features
 
-- 🔗 **Paste any video URL** — YouTube, TikTok, Instagram Reels
-- 📁 **Upload video files** — transcribed via OpenAI Whisper
-- 🤖 **AI extraction** — OpenAI parses transcripts into structured recipes
-- 🧾 **Full recipe cards** — ingredients, step-by-step method, timers, notes
-- ⏱ **In-browser timers** — tap any step timer to start a countdown
-- ✅ **Checkable ingredients & steps** — cook-mode friendly
-- 🔍 **Search & filter** — by name, tag, or cuisine
-- 🗃 **Persistent storage** — Supabase with per-user Row Level Security
-- 📚 **Collections** — group recipes into named sets (schema ready)
+**Video → recipe**
+- Paste a link (YouTube, TikTok, Instagram Reels) or upload a video file
+- YouTube captions or Whisper transcription, then an LLM writes a structured recipe: ingredients with amounts, short numbered steps, timers, difficulty, total time and a beginner tip
+- Real food photos on every card: the source video's thumbnail first, then a stock photo of the dish (Pexels, optional), then TheMealDB. A designed tile covers the rare case where nothing is found.
 
-## Tech Stack
+**Built for beginners**
+- Difficulty and total time on every recipe, plus "Beginner friendly" and "Under 30 min" filters
+- **Cook mode**: full-screen, one step at a time, keyboard navigation, built-in step timers with an alarm, ingredient drawer, and the screen kept awake
+- Ingredient checklist with servings scaling, and a shopping list that collects only what you're missing
+
+**Social**
+- Email + password accounts (Supabase Auth) with public profiles
+- Community feed (Discover / Following), likes, comments, saves and follows
+- **"I cooked this"** posts with your own photo, shown on the recipe and your profile
+- Recipes are private until you choose "Share to community"
+
+**Guest mode, enforced server-side**
+- Anyone can try **3 extractions** without an account. The count lives in Postgres, keyed by an httpOnly device cookie *and* a salted IP hash, so clearing storage or using a private window won't reset it.
+- Guest recipes are kept on the device and moved into the new account on sign-up.
+
+## Tech stack
 
 | Layer | Technology |
 |---|---|
-| Frontend | React 18 + Vite + Tailwind CSS |
+| Frontend | React 18, Vite, Tailwind CSS, React Router, lucide-react |
 | Backend | Node.js + Express |
-| Database | Supabase (Postgres + Auth + Storage) |
-| AI — extraction | OpenAI Responses API (gpt-4.1-mini) |
-| AI — transcription | OpenAI Whisper |
-| YouTube transcripts | `youtube-transcript` |
-| Monorepo | npm workspaces |
+| Database / Auth / Storage | Supabase (Postgres + RLS, Auth, Storage) |
+| AI | Groq (free; gpt-oss-120b + Whisper) or OpenAI (gpt-4.1-mini + Whisper) via the OpenAI SDK |
+| Images | YouTube / TikTok thumbnails, Pexels (optional), TheMealDB |
 
-## Project Structure
+## Architecture
+
+```
+Browser (React) ──── Supabase JS (anon key + user JWT) ────► Postgres (RLS) / Storage
+      │
+      └─ /api/extract ─► Express ─► transcript (captions / Whisper)
+                                 ─► LLM → normalised recipe JSON
+                                 ─► image finder (thumbnail → Pexels → TheMealDB)
+                                 ─► insert as the user (their JWT, so RLS applies)
+                                    or, for guests, check & record usage via a
+                                    SECURITY DEFINER RPC guarded by a server secret
+```
+
+- All social reads and writes go straight from the browser to Supabase, and Row Level Security decides what each user can see and change. Recipes are visible to their owner or, once shared, to everyone. Likes, comments, saves and cook posts follow the recipe's visibility.
+- The backend never holds a service-role key. It calls Supabase as the signed-in user, or as anon for the guest-limit RPC.
+- Guest usage lives in a `private` schema that the API doesn't expose. Only `public.guest_extraction_status()` can reach it, and that function checks the backend's secret first.
 
 ```
 reelrecipes/
-├── frontend/              # React + Vite app
-│   ├── src/
-│   │   ├── components/    # UI components
-│   │   ├── hooks/         # Custom React hooks
-│   │   ├── lib/           # API client, helpers
-│   │   ├── pages/         # Page-level components
-│   │   └── main.jsx       # Entry point
-│   └── package.json
-├── backend/               # Express API
-│   ├── src/
-│   │   ├── routes/        # API route handlers
-│   │   ├── services/      # Transcript + extraction logic
-│   │   └── index.js       # Server entry point
-│   └── package.json
-├── supabase/
-│   └── schema.sql         # Full DB schema + RLS policies
-├── .env.example
-└── README.md
+├── frontend/src/
+│   ├── components/   # AppShell, RecipeCard, ExtractPanel, Comments, CookPosts, ui/
+│   ├── context/      # Auth, auth-prompt modal, toasts
+│   ├── hooks/        # reactions, shopping list, timers, guest recipes
+│   ├── lib/          # supabase client, API client, data queries, formatting
+│   └── pages/        # Home, RecipePage, CookMode, Profile, Kitchen, Auth
+├── backend/
+│   ├── src/          # routes/extract, services/{ai,extractor,transcript,images,guest}
+│   └── scripts/      # seed.mjs, test-guest-limit.mjs
+└── supabase/
+    ├── schema.sql    # original base schema
+    ├── migrations/   # social platform, hardening, storage policies (run in order)
+    └── seed-users.sql
 ```
 
-## Getting Started
+## Getting started
 
 ### 1. Prerequisites
-
 - Node.js 18+
-- A [Supabase](https://supabase.com) project (free tier works)
-- An [OpenAI API key](https://platform.openai.com)
+- A [Supabase](https://supabase.com) project (the free tier works)
+- An AI key: a free [Groq key](https://console.groq.com/keys) (recommended), or an OpenAI key
 
-### 2. Clone & install
-
+### 2. Install
 ```bash
-git clone https://github.com/YOUR_USERNAME/reelrecipes.git
+git clone https://github.com/emmanuel00111/reelrecipes.git
 cd reelrecipes
-cp .env.example .env
-# Fill in your keys in .env
-npm run install:all
+npm install
+cp backend/.env.example backend/.env
+cp frontend/.env.example frontend/.env
+```
+Fill in both `.env` files. The comments in each file say where every value comes from.
+
+### 3. Database
+In the Supabase **SQL Editor**, run these in order:
+1. `supabase/schema.sql`
+2. every file in `supabase/migrations/`, oldest first
+
+Then register the guest-limit secret. The database stores only its hash:
+```sql
+insert into private.settings (key, value)
+values ('guest_secret_sha256', encode(extensions.digest('<your GUEST_LIMIT_SECRET>', 'sha256'), 'hex'))
+on conflict (key) do update set value = excluded.value;
 ```
 
-### 3. Set up Supabase
+### 4. Demo data (optional)
+```bash
+npm run seed:users-sql --workspace=backend   # regenerates supabase/seed-users.sql
+```
+Run `supabase/seed-users.sql` in the SQL Editor to create the demo cooks, then:
+```bash
+npm run seed --workspace=backend             # 14 recipes, follows, likes, comments, cook posts
+```
+Log in as `demo@demo.reelrecipes.app`. The demo password is in `supabase/seed-users.sql`.
 
-1. Create a new project at [supabase.com](https://supabase.com)
-2. Go to **SQL Editor** and paste the contents of `supabase/schema.sql`
-3. Run it — this creates the `recipes` and `collections` tables with RLS
-4. Copy your **Project URL** and **service_role key** into `.env`
-
-### 4. Run locally
-
+### 5. Run
 ```bash
 npm run dev
 ```
+- App: http://localhost:5173 (Vite proxies `/api` to the backend)
+- API: http://localhost:3001 (`/api/health` reports whether AI and Supabase are configured)
 
-- Frontend: http://localhost:5173
-- Backend API: http://localhost:3001
+> **Email confirmation**: Supabase confirms sign-ups by email by default. For local testing, sign up with a real inbox, or turn off *Authentication → Providers → Email → Confirm email*.
 
-### 5. Environment variables
+## Scripts
 
-Copy `.env.example` to `.env` and fill in:
+| Command | What it does |
+|---|---|
+| `npm run dev` | Frontend and backend together |
+| `npm run build` | Production build of the frontend |
+| `npm run seed --workspace=backend` | Seed demo recipes and social activity |
+| `npm run test:guest-limit --workspace=backend` | End-to-end check that guests are stopped after 3 extractions, even with a new cookie |
 
-```env
-OPENAI_API_KEY=sk-...
-SUPABASE_URL=https://xxxx.supabase.co
-SUPABASE_SERVICE_KEY=eyJ...
-SUPABASE_ANON_KEY=eyJ...
-PORT=3001
-FRONTEND_URL=http://localhost:5173
-```
-
-## API Endpoints
+## API
 
 | Method | Route | Description |
 |---|---|---|
-| POST | `/api/extract` | Extract recipe from a video URL |
-| POST | `/api/extract/upload` | Extract from an uploaded video file |
-| GET | `/api/recipes?userId=` | List all recipes for a user |
-| DELETE | `/api/recipes/:id` | Delete a recipe |
+| GET | `/api/health` | Shows whether AI and Supabase are configured |
+| GET | `/api/extract/usage` | Guest usage (`used`, `limit`, `remaining`) |
+| POST | `/api/extract` | `{ url, hint? }` → recipe. Saved when signed in, otherwise returned for the device. |
+| POST | `/api/extract/upload` | multipart `file` (+ `hint`) → recipe via Whisper |
 
-### Example request
+Send `Authorization: Bearer <supabase access token>` to extract as a signed-in user. Guests get `403 GUEST_LIMIT` after 3 extractions.
 
-```bash
-curl -X POST http://localhost:3001/api/extract \
-  -H "Content-Type: application/json" \
-  -d '{"url": "https://youtube.com/watch?v=...", "userId": "user-uuid", "hint": ""}'
-```
+## Platform support
 
-## Platform Support
-
-| Platform | Transcript method | Notes |
+| Platform | Transcript | Notes |
 |---|---|---|
-| YouTube | `youtube-transcript` library | Requires video to have captions |
-| TikTok | User-supplied hint / 3rd-party API | See `backend/src/services/transcript.js` |
-| Instagram Reels | User-supplied hint / 3rd-party API | Same as TikTok |
-| Uploaded video | OpenAI Whisper | Any common video format |
-
-For TikTok and Instagram, the app currently uses the user-provided description hint + OpenAI inference. To add full transcript support, integrate a scraper API (e.g. RapidAPI) in `backend/src/services/transcript.js`.
+| YouTube | Captions (`youtube-transcript`) | Thumbnail used as the recipe photo |
+| TikTok | Title + your pasted caption | oEmbed thumbnail when available |
+| Instagram Reels | Your pasted caption | Paste the caption for best results |
+| Uploaded video | Whisper | Up to 25 MB |
 
 ## Deployment
-
-### Frontend — Vercel
-
-```bash
-cd frontend
-npx vercel --prod
-```
-
-Set `VITE_API_URL` to your backend URL in Vercel environment variables.
-
-### Backend — Railway / Render
-
-```bash
-# Railway
-railway init && railway up
-
-# Render: connect your GitHub repo, set root dir to /backend
-```
-
-Set all `.env` variables in the platform dashboard.
-
-## Contributing
-
-Pull requests welcome. Please open an issue first for major changes.
+- **Frontend** (Vercel / Netlify): set `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, and `VITE_API_URL` set to your backend's `/api` URL.
+- **Backend** (Railway / Render, root `backend/`): set the variables from `backend/.env.example`. Set `FRONTEND_URL` to your frontend origin and `TRUST_PROXY=1` behind the platform's proxy, so the guest limit sees real client IPs.
 
 ## License
-
 MIT
