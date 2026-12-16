@@ -1,198 +1,77 @@
-import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import { Heart, Bookmark, Clock, MessageCircle, Lock, Camera } from 'lucide-react'
+import clsx from 'clsx'
+import { Avatar, DifficultyBadge, RecipeImage } from './ui'
 import PlatformBadge from './PlatformBadge'
-import StepTimer from './StepTimer'
+import { count, formatMinutes } from '../lib/format'
 
-const TABS = ['ingredients', 'method', 'notes']
-
-export default function RecipeCard({ recipe, onBack }) {
-  const [tab, setTab] = useState('ingredients')
-  const [checkedIng, setCheckedIng] = useState({})
-  const [checkedStep, setCheckedStep] = useState({})
-
-  // Supabase stores snake_case; local fallback uses camelCase
-  const totalTime  = recipe.total_time  ?? recipe.totalTime
-  const prepTime   = recipe.prep_time   ?? recipe.prepTime
-  const cookTime   = recipe.cook_time   ?? recipe.cookTime
-  const servings   = recipe.servings
-  const ingredients= recipe.ingredients ?? []
-  const steps      = recipe.steps ?? []
-
-  const toggleIng  = i => setCheckedIng(p  => ({ ...p,  [i]: !p[i]  }))
-  const toggleStep = i => setCheckedStep(p => ({ ...p,  [i]: !p[i]  }))
-
-  const times = [
-    prepTime  && { label: 'Prep',  value: prepTime },
-    cookTime  && { label: 'Cook',  value: cookTime },
-    totalTime && { label: 'Total', value: totalTime },
-  ].filter(Boolean)
+export default function RecipeCard({ recipe, reactions, showAuthor = true, showPrivacy = false }) {
+  const likes = count(recipe.likes) + (reactions?.likeDelta(recipe.id) ?? 0)
+  const comments = count(recipe.comments)
+  const cooks = count(recipe.cooks)
+  const isLocal = String(recipe.id).startsWith('local-')
+  const liked = reactions?.isLiked(recipe.id)
+  const saved = reactions?.isSaved(recipe.id)
 
   return (
-    <div className="max-w-2xl mx-auto px-4 py-6">
-      {/* Back */}
-      <button onClick={onBack} className="text-sm text-slate-400 hover:text-slate-600 flex items-center gap-1 mb-5">
-        ← Back to collection
-      </button>
-
-      {/* Header */}
-      <div className="flex items-start justify-between gap-4 mb-4">
-        <div className="flex-1">
-          <div className="flex items-center gap-2 mb-2">
-            <PlatformBadge platform={recipe.platform} />
-            {recipe.cuisine && (
-              <span className="text-xs text-slate-400 uppercase tracking-wider">{recipe.cuisine}</span>
-            )}
-          </div>
-          <h1 className="text-2xl font-extrabold text-slate-900 leading-tight">{recipe.title}</h1>
+    <article className="group card relative flex flex-col overflow-hidden transition duration-200 hover:-translate-y-0.5 hover:shadow-lift">
+      <Link to={`/recipes/${recipe.id}`} className="absolute inset-0 z-[1]" aria-label={recipe.title} />
+      <div className="relative">
+        <RecipeImage recipe={recipe} className="aspect-[4/3]" sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw" />
+        <div className="absolute inset-x-0 top-0 flex items-start justify-between p-3">
+          <PlatformBadge platform={recipe.platform} />
+          {reactions && !isLocal && (
+            <button
+              onClick={() => reactions.toggleSave(recipe.id)}
+              className={clsx('relative z-[2] flex h-9 w-9 items-center justify-center rounded-full shadow-sm backdrop-blur transition',
+                saved ? 'bg-brand-500 text-white' : 'bg-white/90 text-ink-700 hover:bg-white')}
+              aria-label={saved ? 'Remove from saved' : 'Save recipe'}
+              aria-pressed={saved}
+            >
+              <Bookmark size={16} fill={saved ? 'currentColor' : 'none'} />
+            </button>
+          )}
         </div>
-        {servings && (
-          <div className="text-center bg-slate-50 border border-slate-200 rounded-xl px-4 py-2 shrink-0">
-            <div className="text-xl font-bold text-slate-900">{servings}</div>
-            <div className="text-[10px] text-slate-400 uppercase tracking-wide">servings</div>
-          </div>
+        {showPrivacy && !recipe.is_public && (
+          <span className="absolute bottom-3 left-3 inline-flex items-center gap-1 rounded-full bg-ink-900/80 px-2.5 py-1 text-[11px] font-semibold text-white">
+            <Lock size={11} /> {isLocal ? 'On this device' : 'Private'}
+          </span>
         )}
       </div>
 
-      {/* Time pills */}
-      {times.length > 0 && (
-        <div className="flex flex-wrap gap-2 mb-4">
-          {times.map(({ label, value }) => (
-            <div
-              key={label}
-              className={[
-                'rounded-lg px-3 py-1.5 text-sm',
-                label === 'Total'
-                  ? 'bg-slate-900 text-white'
-                  : 'bg-slate-100 text-slate-600',
-              ].join(' ')}
-            >
-              <span className="opacity-60 mr-1">{label}</span>
-              <strong>{value}m</strong>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {/* Tags */}
-      {recipe.tags?.length > 0 && (
-        <div className="flex flex-wrap gap-1.5 mb-6">
-          {recipe.tags.map(t => (
-            <span key={t} className="bg-blue-50 text-blue-500 rounded-full px-2.5 py-0.5 text-xs">#{t}</span>
-          ))}
-        </div>
-      )}
-
-      {/* Tabs */}
-      <div className="flex border-b border-slate-200 mb-6">
-        {TABS.map(t => (
-          <button
-            key={t}
-            onClick={() => setTab(t)}
-            className={[
-              'px-5 py-2.5 text-sm font-semibold capitalize transition-colors border-b-2 -mb-px',
-              tab === t
-                ? 'text-slate-900 border-slate-900'
-                : 'text-slate-400 border-transparent hover:text-slate-600',
-            ].join(' ')}
-          >
-            {t}
-          </button>
-        ))}
-      </div>
-
-      {/* ── Ingredients ── */}
-      {tab === 'ingredients' && (
-        <div>
-          <div className="flex justify-end mb-3">
-            <button onClick={() => setCheckedIng({})} className="text-xs text-slate-400 hover:text-slate-600">
-              Reset
-            </button>
-          </div>
-          {ingredients.map((ing, i) => (
-            <div
-              key={i}
-              onClick={() => toggleIng(i)}
-              className={[
-                'flex items-center gap-3 py-3 border-b border-slate-50 cursor-pointer transition-opacity',
-                checkedIng[i] ? 'opacity-40' : '',
-              ].join(' ')}
-            >
-              <div className={[
-                'w-5 h-5 rounded-md border-2 flex items-center justify-center shrink-0 transition-all',
-                checkedIng[i] ? 'bg-green-500 border-green-500' : 'border-slate-300',
-              ].join(' ')}>
-                {checkedIng[i] && <span className="text-white text-[10px]">✓</span>}
-              </div>
-              <span>
-                <strong className="text-slate-900">
-                  {[ing.amount, ing.unit].filter(Boolean).join(' ')}
-                </strong>{' '}
-                <span className="text-slate-600">{ing.name}</span>
-              </span>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {/* ── Method ── */}
-      {tab === 'method' && (
-        <div className="space-y-3">
-          {steps.map((step, i) => (
-            <div
-              key={i}
-              onClick={() => toggleStep(i)}
-              className={[
-                'flex gap-4 p-4 rounded-xl border cursor-pointer transition-all',
-                checkedStep[i]
-                  ? 'bg-green-50 border-green-200'
-                  : 'bg-slate-50 border-transparent hover:bg-slate-100',
-              ].join(' ')}
-            >
-              <div className={[
-                'w-7 h-7 rounded-full shrink-0 flex items-center justify-center text-sm font-bold text-white transition-colors',
-                checkedStep[i] ? 'bg-green-500' : 'bg-slate-900',
-              ].join(' ')}>
-                {checkedStep[i] ? '✓' : i + 1}
-              </div>
-              <div className="flex-1">
-                <p className={[
-                  'text-sm leading-relaxed text-slate-700 mb-2',
-                  checkedStep[i] ? 'line-through opacity-50' : '',
-                ].join(' ')}>
-                  {step.text}
-                </p>
-                {step.time && !checkedStep[i] && <StepTimer minutes={step.time} />}
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {/* ── Notes ── */}
-      {tab === 'notes' && (
-        <div className="space-y-5">
-          {recipe.notes ? (
-            <div className="bg-amber-50 border border-amber-200 rounded-xl p-5">
-              <div className="text-xs font-bold text-amber-700 uppercase tracking-wider mb-2">💡 Creator's tip</div>
-              <p className="text-amber-900 text-sm leading-relaxed">{recipe.notes}</p>
-            </div>
-          ) : (
-            <p className="text-slate-400 text-sm">No notes extracted for this recipe.</p>
+      <div className="flex flex-1 flex-col p-4">
+        <div className="mb-2 flex flex-wrap items-center gap-2">
+          <DifficultyBadge level={recipe.difficulty} />
+          {recipe.total_time > 0 && (
+            <span className="inline-flex items-center gap-1 text-xs font-medium text-ink-500"><Clock size={13} />{formatMinutes(recipe.total_time)}</span>
           )}
-          {recipe.source_url && (
-            <div>
-              <div className="text-xs text-slate-400 mb-1">Source</div>
-              <a
-                href={recipe.source_url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-blue-500 text-sm break-all hover:underline"
+        </div>
+        <h3 className="text-lg font-semibold leading-snug text-ink-900 line-clamp-2 group-hover:text-brand-700">{recipe.title}</h3>
+        {recipe.description && <p className="mt-1 text-sm leading-relaxed text-ink-500 line-clamp-2">{recipe.description}</p>}
+
+        <div className="mt-auto flex items-center justify-between gap-2 pt-4">
+          {showAuthor && recipe.author ? (
+            <Link to={`/u/${recipe.author.username}`} className="relative z-[2] flex min-w-0 items-center gap-2 text-sm font-medium text-ink-700 hover:text-ink-900">
+              <Avatar profile={recipe.author} size={26} />
+              <span className="truncate">{recipe.author.display_name || recipe.author.username}</span>
+            </Link>
+          ) : <span />}
+          {!isLocal && (
+            <div className="flex shrink-0 items-center gap-3 text-xs font-medium text-ink-500">
+              <button
+                onClick={() => reactions?.toggleLike(recipe.id)}
+                className={clsx('relative z-[2] inline-flex items-center gap-1 rounded-full py-1 transition hover:text-brand-600', liked && 'text-brand-600')}
+                aria-label={liked ? 'Unlike' : 'Like'}
+                aria-pressed={liked}
               >
-                {recipe.source_url}
-              </a>
+                <Heart size={15} fill={liked ? 'currentColor' : 'none'} className={liked ? 'animate-pop' : ''} />{likes}
+              </button>
+              <span className="inline-flex items-center gap-1"><MessageCircle size={15} />{comments}</span>
+              {cooks > 0 && <span className="inline-flex items-center gap-1" title="People who cooked this"><Camera size={15} />{cooks}</span>}
             </div>
           )}
         </div>
-      )}
-    </div>
+      </div>
+    </article>
   )
 }

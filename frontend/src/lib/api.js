@@ -1,41 +1,50 @@
-import { createClient } from '@supabase/supabase-js'
-
-export const supabase = createClient(
-  import.meta.env.VITE_SUPABASE_URL,
-  import.meta.env.VITE_SUPABASE_ANON_KEY
-)
+import { supabase } from './supabase'
 
 const API = import.meta.env.VITE_API_URL || '/api'
 
-export async function extractFromUrl(url, hint = '') {
-  const res = await fetch(`${API}/extract`, {
+export class ApiError extends Error {
+  constructor(message, { status, code, usage } = {}) {
+    super(message)
+    this.status = status
+    this.code = code
+    this.usage = usage
+  }
+}
+
+async function authHeader() {
+  const { data } = (await supabase?.auth.getSession()) ?? {}
+  const token = data?.session?.access_token
+  return token ? { Authorization: `Bearer ${token}` } : {}
+}
+
+async function request(path, init = {}) {
+  let res
+  try {
+    res = await fetch(`${API}${path}`, {
+      credentials: 'include',
+      ...init,
+      headers: { ...(init.headers ?? {}), ...(await authHeader()) },
+    })
+  } catch {
+    throw new ApiError("Can't reach the ReelRecipes server. Is the API running?", { status: 0 })
+  }
+  const body = await res.json().catch(() => ({}))
+  if (!res.ok) throw new ApiError(body.error || 'Something went wrong.', { status: res.status, code: body.code, usage: body.usage })
+  return body
+}
+
+export const getGuestUsage = () => request('/extract/usage')
+
+export const extractFromUrl = (url, hint = '') =>
+  request('/extract', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ url, hint }),
   })
-  if (!res.ok) throw new Error((await res.json()).error || 'Extraction failed')
-  return (await res.json()).recipe
-}
 
-export async function extractFromFile(file, hint = '') {
+export function extractFromFile(file, hint = '') {
   const form = new FormData()
   form.append('file', file)
   form.append('hint', hint)
-  const res = await fetch(`${API}/extract/upload`, { method: 'POST', body: form })
-  if (!res.ok) throw new Error((await res.json()).error || 'Extraction failed')
-  return (await res.json()).recipe
-}
-
-export async function fetchRecipes() {
-  const { data, error } = await supabase
-    .from('recipes')
-    .select('*')
-    .order('created_at', { ascending: false })
-  if (error) throw error
-  return data
-}
-
-export async function deleteRecipe(id) {
-  const { error } = await supabase.from('recipes').delete().eq('id', id)
-  if (error) throw error
+  return request('/extract/upload', { method: 'POST', body: form })
 }

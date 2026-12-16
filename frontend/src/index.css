@@ -3,15 +3,49 @@
 @tailwind utilities;
 
 @layer base {
-  * {
-    box-sizing: border-box;
+  html { -webkit-tap-highlight-color: transparent; }
+  body { @apply bg-cream text-ink-900 font-sans antialiased; }
+  h1, h2, h3 { @apply font-display tracking-tight; font-optical-sizing: auto; }
+  :focus-visible { @apply outline-none ring-2 ring-brand-500 ring-offset-2 ring-offset-cream; }
+  ::selection { @apply bg-brand-200 text-ink-900; }
+}
+
+@layer components {
+  .container-page { @apply mx-auto w-full max-w-6xl px-4 sm:px-6; }
+
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full px-5 py-2.5
+           text-sm font-semibold transition duration-150 disabled:pointer-events-none disabled:opacity-50
+           active:scale-[.98];
   }
-  body {
-    @apply bg-slate-50 text-slate-900 font-sans antialiased;
+  .btn-sm { @apply px-3.5 py-1.5 text-[13px]; }
+  .btn-lg { @apply px-6 py-3 text-base; }
+  .btn-primary { @apply btn bg-brand-500 text-white shadow-sm hover:bg-brand-600; }
+  .btn-dark { @apply btn bg-ink-900 text-white hover:bg-ink-800; }
+  .btn-secondary { @apply btn border border-ink-200 bg-white text-ink-800 hover:border-ink-300 hover:bg-ink-50; }
+  .btn-ghost { @apply btn text-ink-600 hover:bg-ink-100 hover:text-ink-900; }
+  .btn-icon { @apply inline-flex h-10 w-10 items-center justify-center rounded-full transition hover:bg-ink-100 active:scale-95; }
+
+  .input {
+    @apply w-full rounded-xl border border-ink-200 bg-white px-4 py-2.5 text-[15px] text-ink-900
+           placeholder:text-ink-400 transition focus:border-brand-400 focus:outline-none focus:ring-4 focus:ring-brand-100;
+  }
+  .label { @apply mb-1.5 block text-sm font-medium text-ink-700; }
+
+  .card { @apply rounded-2xl border border-ink-200/70 bg-white shadow-card; }
+  .chip { @apply inline-flex items-center gap-1 rounded-full bg-ink-100 px-2.5 py-1 text-xs font-medium text-ink-600; }
+  .eyebrow { @apply text-xs font-semibold uppercase tracking-[.14em] text-ink-500; }
+
+  .skeleton { @apply relative overflow-hidden rounded-lg bg-ink-100; }
+  .skeleton::after {
+    content: '';
+    @apply absolute inset-0 -translate-x-full animate-shimmer bg-gradient-to-r from-transparent via-white/60 to-transparent;
   }
 }
 
 @layer utilities {
   .scrollbar-hide::-webkit-scrollbar { display: none; }
   .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
+  .text-balance { text-wrap: balance; }
+  .pb-safe { padding-bottom: max(env(safe-area-inset-bottom), 0.5rem); }
 }
