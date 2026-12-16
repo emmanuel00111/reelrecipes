@@ -32,7 +32,17 @@ export function guestIdentity(req, res, next) {
   let device = readCookie(req, DEVICE_COOKIE)
   if (!device || !/^[a-f0-9-]{36}$/.test(device)) {
     device = crypto.randomUUID()
-    res.cookie(DEVICE_COOKIE, device, { httpOnly: true, sameSite: 'lax', path: '/', maxAge: 1000 * 60 * 60 * 24 * 365 })
+    // Over HTTPS (production) the frontend and API live on different sites,
+    // so the cookie must be SameSite=None; Secure to be sent at all. If a
+    // browser blocks it anyway, the IP hash still enforces the limit.
+    const crossSite = req.secure
+    res.cookie(DEVICE_COOKIE, device, {
+      httpOnly: true,
+      secure: crossSite,
+      sameSite: crossSite ? 'none' : 'lax',
+      path: '/',
+      maxAge: 1000 * 60 * 60 * 24 * 365,
+    })
   }
   // req.ip honours X-Forwarded-For only from proxies listed in TRUST_PROXY,
   // so clients can't spoof their way past the limit with a fake header.

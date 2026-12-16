@@ -1,0 +1,54 @@
+# Render Blueprint: deploys the API and the frontend together.
+# Render dashboard → New → Blueprint → pick this repo.
+# Values marked `sync: false` are secrets; Render asks for them on first deploy.
+services:
+  # ── Express API ───────────────────────────────────────────────
+  - type: web
+    name: reelrecipes-api
+    runtime: node
+    plan: free
+    region: ohio
+    buildCommand: npm ci
+    startCommand: npm start --workspace=backend
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: SUPABASE_URL
+        value: https://spkumzkkovlcvljviedq.supabase.co
+      - key: SUPABASE_ANON_KEY # public publishable key (RLS applies)
+        value: sb_publishable_VOkJfDHEtE7_wGb7eIp-7g_IoNn92jT
+      - key: FRONTEND_URL # CORS origin: must match the frontend's URL below
+        value: https://reelrecipes.onrender.com
+      - key: TRUST_PROXY # Render's proxy sets X-Forwarded-For
+        value: "1"
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GUEST_LIMIT_SECRET # must hash to private.settings.guest_secret_sha256
+        sync: false
+      - key: PEXELS_API_KEY # optional
+        sync: false
+
+  # ── React frontend (static) ───────────────────────────────────
+  - type: web
+    name: reelrecipes
+    runtime: static
+    buildCommand: npm ci && npm run build --workspace=frontend
+    staticPublishPath: frontend/dist
+    routes:
+      - type: rewrite # client-side routing
+        source: /*
+        destination: /index.html
+    headers:
+      - path: /assets/*
+        name: Cache-Control
+        value: public, max-age=31536000, immutable
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: VITE_SUPABASE_URL
+        value: https://spkumzkkovlcvljviedq.supabase.co
+      - key: VITE_SUPABASE_ANON_KEY
+        value: sb_publishable_VOkJfDHEtE7_wGb7eIp-7g_IoNn92jT
+      - key: VITE_API_URL # the API service's public URL + /api
+        value: https://reelrecipes-api.onrender.com/api

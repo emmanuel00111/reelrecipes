@@ -147,9 +147,15 @@ Send `Authorization: Bearer <supabase access token>` to extract as a signed-in u
 | Instagram Reels | Your pasted caption | Paste the caption for best results |
 | Uploaded video | Whisper | Up to 25 MB |
 
-## Deployment
-- **Frontend** (Vercel / Netlify): set `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, and `VITE_API_URL` set to your backend's `/api` URL.
-- **Backend** (Railway / Render, root `backend/`): set the variables from `backend/.env.example`. Set `FRONTEND_URL` to your frontend origin and `TRUST_PROXY=1` behind the platform's proxy, so the guest limit sees real client IPs.
+## Deployment (Render)
+`render.yaml` is a Render Blueprint that deploys the API (free web service) and the frontend (static site) together:
+
+1. Render dashboard → **New → Blueprint** → choose this repo.
+2. Enter the secrets it asks for: `GROQ_API_KEY`, `GUEST_LIMIT_SECRET` (the same value whose hash is in `private.settings`), and optionally `PEXELS_API_KEY`.
+3. If Render gives a service a different URL than the one in `render.yaml`, update `FRONTEND_URL` (API) and `VITE_API_URL` (frontend), then redeploy.
+4. In Supabase → **Authentication → URL Configuration**, set the Site URL to the frontend URL and add `<frontend URL>/**` to Redirect URLs.
+
+The free API sleeps after 15 minutes idle, so the first request after that takes about 30 seconds.
 
 ## License
 MIT
