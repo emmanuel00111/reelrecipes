@@ -8,7 +8,16 @@ import { aiConfigured } from './services/ai.js'
 const app = express()
 
 // Which reverse proxies may set X-Forwarded-For (e.g. "loopback", "1" behind one hosting proxy).
-app.set('trust proxy', process.env.TRUST_PROXY || 'loopback')
+// Env vars are strings, but Express reads a string as a list of proxy IPs:
+// "1" must become the number 1 (trust one hop) or no proxy is trusted and
+// every visitor shares the proxy's IP (and one guest allowance).
+function trustProxySetting(raw = 'loopback') {
+  const v = raw.trim()
+  if (/^\d+$/.test(v)) return Number(v)
+  if (v === 'true' || v === 'false') return v === 'true'
+  return v
+}
+app.set('trust proxy', trustProxySetting(process.env.TRUST_PROXY))
 app.use(cors({ origin: process.env.FRONTEND_URL || 'http://localhost:5173', credentials: true }))
 app.use(express.json({ limit: '100kb' }))
 
