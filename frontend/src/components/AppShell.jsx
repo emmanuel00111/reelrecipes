@@ -71,20 +71,20 @@ export default function AppShell() {
           <nav className="hidden items-center gap-1 md:flex">
             {NAV.map(n => (
               <NavLink key={n.to} to={n.to} end={n.end ?? true}
-                className={({ isActive }) => clsx('rounded-full px-3.5 py-2 text-sm font-medium transition',
+                className={({ isActive }) => clsx('whitespace-nowrap rounded-full px-3.5 py-2 text-sm font-medium transition',
                   isActive ? 'bg-ink-900 text-white' : 'text-ink-600 hover:bg-ink-100 hover:text-ink-900')}>
                 {n.label}
               </NavLink>
             ))}
           </nav>
           <div className="ml-auto flex items-center gap-2">
-            <Link to="/new" className="btn-primary btn-sm hidden sm:inline-flex"><Plus size={16} />New recipe</Link>
+            <Link to="/new" className="btn-primary btn-sm hidden whitespace-nowrap sm:inline-flex" aria-label="New recipe"><Plus size={16} /><span className="sm:max-md:inline md:max-lg:hidden">New recipe</span></Link>
             {loading ? <div className="skeleton h-9 w-9 rounded-full" />
               : user && profile ? <UserMenu />
                 : (
                   <>
-                    <Link to="/login" className="btn-ghost btn-sm hidden sm:inline-flex">Log in</Link>
-                    <Link to="/signup" className="btn-dark btn-sm">Sign up</Link>
+                    <Link to="/login" className="btn-ghost btn-sm hidden whitespace-nowrap sm:inline-flex">Log in</Link>
+                    <Link to="/signup" className="btn-dark btn-sm whitespace-nowrap">Sign up</Link>
                   </>
                 )}
           </div>
